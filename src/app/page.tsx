@@ -1,22 +1,22 @@
 import HeroSection from '@/components/home/HeroSection';
 import VideoIntroSection from '@/components/home/VideoIntroSection';
 import AvailableProperties from '@/components/home/AvailableProperties';
-import SavitriParkBanner from '@/components/home/SavitriParkBanner';
+import UpcomingProjectsSection from '@/components/home/UpcomingProjectsSection';
 import ExploreCorridors from '@/components/home/ExploreCorridors';
 import WhyHeyInvestor from '@/components/home/WhyHeyInvestor';
 import AdvisoryTrustSection from '@/components/home/AdvisoryTrustSection';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import FinalCtaSection from '@/components/home/FinalCtaSection';
 import { getSiteSettings } from "@/actions/settings";
-import { getComingSoonProject, getPublicHeroSlides } from "@/lib/public-data";
+import { getPublicHeroSlides, getUpcomingProjects } from "@/lib/public-data";
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [slides, settings, comingSoonProject] = await Promise.all([
+  const [slides, settings, upcomingProjects] = await Promise.all([
     getPublicHeroSlides(),
     getSiteSettings(),
-    getComingSoonProject(),
+    getUpcomingProjects(),
   ]);
 
   return (
@@ -30,8 +30,13 @@ export default async function HomePage() {
       {/* NEW: SECTION 1 — AVAILABLE PROPERTIES */}
       <AvailableProperties />
 
-      {/* NEW: SECTION 2 — COMING SOON PROJECT (DYNAMIC) */}
-      {comingSoonProject && <SavitriParkBanner project={comingSoonProject} />}
+      {/* SECTION 2 — UPCOMING PROJECTS (DYNAMIC MULTI-PROJECT) */}
+      {upcomingProjects.length > 0 && (
+        <UpcomingProjectsSection
+          projects={upcomingProjects}
+          whatsappNumber={settings.whatsapp}
+        />
+      )}
 
       {/* TESTIMONIALS SECTION (HORIZONTAL SCROLL GOOGLE REVIEWS) */}
       <TestimonialsSection />

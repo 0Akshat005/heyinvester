@@ -1,9 +1,24 @@
-export type ProjectStatus = 'available' | 'sold' | 'coming-soon';
-export type ProjectType = 'residential' | 'commercial' | 'mixed';
+export type ProjectStatus = 'available' | 'sold' | 'coming-soon' | 'pre-launch' | 'inactive';
+export type ProjectType = 'residential' | 'commercial' | 'mixed' | 'residential_commercial';
 
 export interface AdditionalDetail {
   label: string;
   value: string;
+  category?: string;
+}
+
+export interface ProjectPlotAreaRow {
+  plotNo: string;
+  areaSqMt: string;
+  areaSqFt: string;
+}
+
+export interface ProjectDocumentItem {
+  id?: string;
+  title: string;
+  documentType?: string | null;
+  fileUrl: string;
+  verified?: boolean | null;
 }
 
 export interface Project {
@@ -11,9 +26,10 @@ export interface Project {
   name: string;
   location: string;
   area: string;
-  pricePerSqft: number | null;
+  pricePerSqft: string | number | null;
   startingPriceDisplay?: string;
-  plotSizes: number[];
+  plotSizes: (string | number)[];
+  plotAreaRows?: ProjectPlotAreaRow[];
   type: ProjectType;
   status: ProjectStatus;
   approvals: string[];
@@ -24,6 +40,9 @@ export interface Project {
   features: string[];
   additionalDetails?: AdditionalDetail[];
   image: string;
+  layoutImageUrl?: string | null;
+  locationImageUrl?: string | null;
+  documents?: ProjectDocumentItem[];
   gallery?: string[];
   coordinates?: { lat: number; lng: number };
   featured?: boolean;

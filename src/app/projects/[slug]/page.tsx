@@ -39,14 +39,16 @@ export async function generateMetadata({
     openGraph: {
       title: `${project.name} | Hey Investor Nagpur`,
       description: project.description,
-      images: [
-        {
-          url: project.image || '',
-          width: 1200,
-          height: 630,
-          alt: project.name,
-        },
-      ],
+      images: project.image
+        ? [
+            {
+              url: project.image,
+              width: 1200,
+              height: 630,
+              alt: project.name,
+            },
+          ]
+        : undefined,
     },
   };
 }
@@ -59,5 +61,5 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     notFound();
   }
 
-  return <ProjectDetailClient project={project as any} />;
+  return <ProjectDetailClient project={project} />;
 }

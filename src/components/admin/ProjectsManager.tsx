@@ -212,9 +212,21 @@ export default function ProjectsManager({ projects }: { projects: ProjectItem[] 
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
                                                 : p.status === 'sold_out' 
                                                 ? 'bg-red-50 text-red-700 border border-red-200' 
+                                                : p.status === 'pre_launch'
+                                                ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                                                : p.status === 'inactive'
+                                                ? 'bg-gray-100 text-gray-600 border border-gray-200'
                                                 : 'bg-blue-50 text-blue-700 border border-blue-200'
                                         }`}>
-                                            {p.status === 'available' ? '🟢 Available' : p.status === 'sold_out' ? '🔴 Sold Out' : '⏳ Coming Soon'}
+                                            {p.status === 'available'
+                                                ? '🟢 Available'
+                                                : p.status === 'sold_out'
+                                                ? '🔴 Sold Out'
+                                                : p.status === 'pre_launch'
+                                                ? '🚀 Pre-Launch'
+                                                : p.status === 'inactive'
+                                                ? '⚪ Inactive'
+                                                : '⏳ Coming Soon'}
                                         </span>
                                     </td>
 

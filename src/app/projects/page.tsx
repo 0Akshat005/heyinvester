@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Curated Plotted Developments | Hey Investor Nagpur',
   description:
-    'Explore verified residential and commercial plots for sale across Nagpur’s top infrastructure corridors: Wardha Road, Hingna, Amravati Road, and Koradi Road. NMRDA and RL sanctioned.',
+    'Explore verified residential and commercial plots for sale across Nagpur’s top infrastructure corridors: Wardha Road, Hingna, Amravati Road, Dhabha, and Koradi Road.',
 };
 
 export default async function ProjectsPage() {

@@ -18,7 +18,8 @@ import {
     X,
     Crop,
     Camera,
-    Upload
+    Upload,
+    FileText
 } from "lucide-react";
 import ImageCropModal from "@/components/admin/ImageCropModal";
 
@@ -116,10 +117,34 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
 
     const [coverImage, setCoverImage] = useState(initialData?.coverImageUrl ? { url: initialData.coverImageUrl, publicId: initialData.coverImagePublicId } : null);
     const [coverImageBase64, setCoverImageBase64] = useState<string | null>(null);
+
+    const [layoutImage, setLayoutImage] = useState(initialData?.layoutImageUrl ? { url: initialData.layoutImageUrl, publicId: initialData.layoutImagePublicId } : null);
+    const [layoutImageBase64, setLayoutImageBase64] = useState<string | null>(null);
+
+    const [locationImage, setLocationImage] = useState(initialData?.locationImage?.imageUrl ? { url: initialData.locationImage.imageUrl, publicId: initialData.locationImage.cloudinaryPublicId } : null);
+    const [locationImageBase64, setLocationImageBase64] = useState<string | null>(null);
+
+    const [documents, setDocuments] = useState<{
+        title: string;
+        documentType: string;
+        fileUrl: string;
+        cloudinaryPublicId: string;
+        fileBase64?: string | null;
+        verified: boolean;
+    }[]>(
+        initialData?.documents?.map((doc: any) => ({
+            title: doc.title || "",
+            documentType: doc.documentType || "other",
+            fileUrl: doc.fileUrl || "",
+            cloudinaryPublicId: doc.cloudinaryPublicId || "",
+            fileBase64: null,
+            verified: Boolean(doc.verified),
+        })) || []
+    );
     
     // Arrays
-    const [plotSizes, setPlotSizes] = useState<{sizeSqFt: string}[]>(
-        initialData?.plotSizes?.map((p: any) => ({ sizeSqFt: String(p.sizeSqFt || "") })) || []
+    const [plotSizes, setPlotSizes] = useState<{sizeSqFt: string, label?: string | null}[]>(
+        initialData?.plotSizes?.map((p: any) => ({ sizeSqFt: String(p.sizeSqFt || ""), label: p.label || null })) || []
     );
     
     const [amenities, setAmenities] = useState<{name: string}[]>(
@@ -127,10 +152,11 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
     );
 
     // Location Advantages / Key Highlights / More Info
-    const [locationAdvantages, setLocationAdvantages] = useState<{landmark: string, distance: string}[]>(
+    const [locationAdvantages, setLocationAdvantages] = useState<{landmark: string, distance: string, travelTime: string}[]>(
         initialData?.locationAdvantages?.map((l: any) => ({
             landmark: l.landmark || "",
-            distance: l.distance || ""
+            distance: l.distance || "",
+            travelTime: l.travelTime || ""
         })) || []
     );
 
@@ -143,11 +169,11 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
     const [galleryImagesBase64, setGalleryImagesBase64] = useState<string[]>([]);
 
     // Plot Size Handlers
-    const addPlotSize = () => setPlotSizes([...plotSizes, { sizeSqFt: "" }]);
+    const addPlotSize = () => setPlotSizes([...plotSizes, { sizeSqFt: "", label: "" }]);
     const removePlotSize = (index: number) => setPlotSizes(plotSizes.filter((_, i) => i !== index));
-    const updatePlotSize = (index: number, val: string) => {
+    const updatePlotSize = (index: number, val: string, field: 'sizeSqFt' | 'label' = 'sizeSqFt') => {
         const newSizes = [...plotSizes];
-        newSizes[index].sizeSqFt = val;
+        newSizes[index] = { ...newSizes[index], [field]: val };
         setPlotSizes(newSizes);
     };
 
@@ -162,12 +188,12 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
 
     // Location Advantages / More Info Handlers
     const addLocationAdvantage = () => {
-        setLocationAdvantages(prev => [...prev, { landmark: "", distance: "" }]);
+        setLocationAdvantages(prev => [...prev, { landmark: "", distance: "", travelTime: "" }]);
     };
     const removeLocationAdvantage = (index: number) => {
         setLocationAdvantages(prev => prev.filter((_, i) => i !== index));
     };
-    const updateLocationAdvantage = (index: number, field: 'landmark' | 'distance', value: string) => {
+    const updateLocationAdvantage = (index: number, field: 'landmark' | 'distance' | 'travelTime', value: string) => {
         setLocationAdvantages(prev => {
             const next = [...prev];
             next[index] = { ...next[index], [field]: value };
@@ -240,6 +266,94 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
             setIsOptimizingImage(false);
             if (e.target) e.target.value = '';
         }
+    };
+
+    // Layout Plan Upload Handler (preserves original aspect ratio & high resolution)
+    const handleLayoutFileInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsOptimizingImage(true);
+        try {
+            if (file.size <= 4 * 1024 * 1024) {
+                const rawBase64 = await new Promise<string>((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result as string);
+                    reader.readAsDataURL(file);
+                });
+                setLayoutImageBase64(rawBase64);
+            } else {
+                const highResBase64 = await compressImage(file, 2400, 0.92);
+                setLayoutImageBase64(highResBase64);
+            }
+        } catch (err) {
+            console.error('Failed to process layout plan image:', err);
+        } finally {
+            setIsOptimizingImage(false);
+            if (e.target) e.target.value = '';
+        }
+    };
+
+    const handleLocationImageInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsOptimizingImage(true);
+        try {
+            if (file.size <= 4 * 1024 * 1024) {
+                const rawBase64 = await new Promise<string>((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result as string);
+                    reader.readAsDataURL(file);
+                });
+                setLocationImageBase64(rawBase64);
+            } else {
+                const highResBase64 = await compressImage(file, 2200, 0.9);
+                setLocationImageBase64(highResBase64);
+            }
+        } catch (err) {
+            console.error('Failed to process location map image:', err);
+        } finally {
+            setIsOptimizingImage(false);
+            if (e.target) e.target.value = '';
+        }
+    };
+
+    const handleAddDocumentPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const base64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(file);
+        });
+        const cleanTitle = file.name.replace(/\.pdf$/i, '');
+        setDocuments(prev => [
+            ...prev,
+            {
+                title: cleanTitle,
+                documentType: cleanTitle.toLowerCase().includes('rera') ? 'rera_certificate' : 'brochure',
+                fileUrl: '',
+                cloudinaryPublicId: '',
+                fileBase64: base64,
+                verified: cleanTitle.toLowerCase().includes('rera'),
+            }
+        ]);
+        e.target.value = '';
+    };
+
+    const updateDocumentField = (
+        index: number,
+        field: 'title' | 'documentType' | 'verified',
+        value: string | boolean
+    ) => {
+        setDocuments(prev => {
+            const next = [...prev];
+            next[index] = { ...next[index], [field]: value };
+            return next;
+        });
+    };
+
+    const removeDocument = (index: number) => {
+        setDocuments(prev => prev.filter((_, i) => i !== index));
     };
 
     // Multi-file gallery picker handler (+ Add More Images)
@@ -339,10 +453,26 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                 coverImageUrl: coverImage?.url || null,
                 coverImagePublicId: coverImage?.publicId || null,
                 coverImageBase64: coverImageBase64 || null,
+                layoutImageUrl: layoutImage?.url || null,
+                layoutImagePublicId: layoutImage?.publicId || null,
+                layoutImageBase64: layoutImageBase64 || null,
+                locationImageUrl: locationImage?.url || null,
+                locationImagePublicId: locationImage?.publicId || null,
+                locationImageBase64: locationImageBase64 || null,
+                documents: documents
+                    .filter((d) => d.title.trim().length > 0 && (d.fileUrl || d.fileBase64))
+                    .map((d) => ({
+                        title: d.title.trim(),
+                        documentType: d.documentType || 'other',
+                        fileUrl: d.fileUrl || null,
+                        cloudinaryPublicId: d.cloudinaryPublicId || null,
+                        fileBase64: d.fileBase64 || null,
+                        verified: Boolean(d.verified),
+                    })),
                 plotSizes: plotSizes
                     .map((p: any) => ({
                         sizeSqFt: String(p.sizeSqFt || "").trim(),
-                        label: null,
+                        label: p.label || null,
                     }))
                     .filter((p: any) => p.sizeSqFt.length > 0),
                 amenities: amenities
@@ -354,6 +484,7 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                     .map((l: any) => ({
                         landmark: (l.landmark || "").trim(),
                         distance: (l.distance || "").trim(),
+                        travelTime: (l.travelTime || "").trim() || null,
                     }))
                     .filter((l: any) => l.landmark.length > 0 && l.distance.length > 0),
                 galleryImages,
@@ -602,9 +733,16 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                                         <input 
                                             type="text" 
                                             value={plot.sizeSqFt} 
-                                            onChange={(e) => updatePlotSize(index, e.target.value)} 
-                                            className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#139D46] transition-all font-mono" 
-                                            placeholder="e.g. 1200 or 1500" 
+                                            onChange={(e) => updatePlotSize(index, e.target.value, 'sizeSqFt')} 
+                                            className="w-36 px-3.5 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#139D46] transition-all font-mono" 
+                                            placeholder="Sq.Ft (e.g. 1374.83)" 
+                                        />
+                                        <input 
+                                            type="text" 
+                                            value={plot.label || ""} 
+                                            onChange={(e) => updatePlotSize(index, e.target.value, 'label')} 
+                                            className="flex-1 px-3.5 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#139D46] transition-all" 
+                                            placeholder="Optional label (e.g. Plot 1 | 127.726 Sq. Mt.)" 
                                         />
                                         <button 
                                             type="button" 
@@ -754,9 +892,21 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                                         </label>
                                         <input 
                                             type="text" 
-                                            placeholder="e.g. 1.2 km / 500 meters / 150 ft Road Touch / 80% Finance" 
+                                            placeholder="e.g. 1.2 km / Less than 10 minutes away" 
                                             value={item.distance} 
                                             onChange={(e) => updateLocationAdvantage(index, 'distance', e.target.value)} 
+                                            className="w-full px-3.5 py-2 rounded-lg border border-gray-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#139D46] transition-all"
+                                        />
+                                    </div>
+                                    <div className="sm:w-44">
+                                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                            Category (Optional)
+                                        </label>
+                                        <input 
+                                            type="text" 
+                                            placeholder="e.g. Study / Work / Unwind" 
+                                            value={item.travelTime} 
+                                            onChange={(e) => updateLocationAdvantage(index, 'travelTime', e.target.value)} 
                                             className="w-full px-3.5 py-2 rounded-lg border border-gray-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#139D46] transition-all"
                                         />
                                     </div>
@@ -870,6 +1020,104 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                                     )}
                                     <p className="text-[11px] text-gray-400">
                                         Recommended 16:9 ratio. Click &apos;Crop &amp; Frame&apos; to adjust zoom, positioning, and mobile crop.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Project Layout Plan / Master Plan */}
+                        <div className="border-t border-gray-100 pt-6">
+                            <div className="mb-2">
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                    Project Layout Plan (Master Plan)
+                                </label>
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                    Displayed in full original aspect ratio without cropping on the project detail page.
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-4">
+                                {(layoutImageBase64 || layoutImage) ? (
+                                    <div className="relative group rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-gray-50 p-2">
+                                        <img
+                                            src={layoutImageBase64 || layoutImage?.url}
+                                            alt="Project Layout Plan"
+                                            className="h-36 w-auto max-w-[280px] object-contain"
+                                        />
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setLayoutImage(null);
+                                                    setLayoutImageBase64(null);
+                                                }}
+                                                className="px-2.5 py-1.5 bg-red-600/95 text-white rounded-lg text-[11px] font-bold shadow-md hover:bg-red-600 flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <span>Remove Layout</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : null}
+
+                                <div className="space-y-2">
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleLayoutFileInput}
+                                        className="text-xs text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-[#139D46] hover:file:bg-emerald-100 cursor-pointer"
+                                    />
+                                    <p className="text-[11px] text-gray-400">
+                                        Upload the exact layout / master plan sheet. Original aspect ratio, plot numbers, and area statement are preserved.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Location Map Image */}
+                        <div className="border-t border-gray-100 pt-6">
+                            <div className="mb-2">
+                                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                    Location Map Image
+                                </label>
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                    Official brochure location map displayed on the project detail page without cropping.
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-4">
+                                {(locationImageBase64 || locationImage) ? (
+                                    <div className="relative group rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-gray-50 p-2">
+                                        <img
+                                            src={locationImageBase64 || locationImage?.url}
+                                            alt="Project Location Map"
+                                            className="h-36 w-auto max-w-[280px] object-contain"
+                                        />
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setLocationImage(null);
+                                                    setLocationImageBase64(null);
+                                                }}
+                                                className="px-2.5 py-1.5 bg-red-600/95 text-white rounded-lg text-[11px] font-bold shadow-md hover:bg-red-600 flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <span>Remove Map</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : null}
+
+                                <div className="space-y-2">
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleLocationImageInput}
+                                        className="text-xs text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-[#139D46] hover:file:bg-emerald-100 cursor-pointer"
+                                    />
+                                    <p className="text-[11px] text-gray-400">
+                                        Upload the project location map artwork. Displayed in full aspect ratio.
                                     </p>
                                 </div>
                             </div>
@@ -1032,6 +1280,88 @@ export default function ProjectForm({ initialData = null, isEditing = false }: {
                                     </button>
                                 </div>
                             )}
+                        </div>
+                    </div>
+                </Section>
+
+                {/* 7. Official Documents & RERA Certificates (PDF) */}
+                <Section
+                    title="7. Official Documents & RERA Certificates (PDF)"
+                    desc="Attach MahaRERA Registration Certificate (Form C), official brochures, or layout PDFs"
+                >
+                    <div className="space-y-4">
+                        {documents.map((doc, index) => (
+                            <div
+                                key={index}
+                                className="flex flex-col sm:flex-row sm:items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/70"
+                            >
+                                <div className="flex items-center gap-2 text-[#139D46] shrink-0">
+                                    <FileText className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                                    <input
+                                        type="text"
+                                        value={doc.title}
+                                        onChange={(e) => updateDocumentField(index, 'title', e.target.value)}
+                                        placeholder="Document Title"
+                                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#139D46]"
+                                    />
+                                    <select
+                                        value={doc.documentType}
+                                        onChange={(e) => updateDocumentField(index, 'documentType', e.target.value)}
+                                        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#139D46]"
+                                    >
+                                        <option value="rera_certificate">RERA Certificate</option>
+                                        <option value="brochure">Project Brochure</option>
+                                        <option value="layout_pdf">Layout Plan PDF</option>
+                                        <option value="other">Other Document</option>
+                                    </select>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={doc.verified}
+                                                onChange={(e) => updateDocumentField(index, 'verified', e.target.checked)}
+                                                className="w-4 h-4 text-[#139D46] rounded focus:ring-[#139D46]"
+                                            />
+                                            <span>Verified</span>
+                                        </label>
+                                        {doc.fileUrl ? (
+                                            <a
+                                                href={doc.fileUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-xs font-bold text-[#139D46] underline"
+                                            >
+                                                View PDF
+                                            </a>
+                                        ) : (
+                                            <span className="text-[11px] font-semibold text-emerald-700">Ready to upload</span>
+                                        )}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => removeDocument(index)}
+                                    className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer self-end sm:self-center"
+                                    title="Remove document"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
+                            </div>
+                        ))}
+
+                        <div className="flex items-center gap-3">
+                            <label className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#139D46] border border-emerald-200 rounded-xl text-xs font-bold cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>Upload PDF Document</span>
+                                <input
+                                    type="file"
+                                    accept="application/pdf"
+                                    onChange={handleAddDocumentPdf}
+                                    className="hidden"
+                                />
+                            </label>
                         </div>
                     </div>
                 </Section>

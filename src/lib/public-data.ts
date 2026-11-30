@@ -1,14 +1,24 @@
 import { db, isDatabaseConfigured } from '@/db';
-import { heroSlides, projects as projectsTable } from '@/db/schema';
+import {
+  heroSlides,
+  projectAmenities,
+  projectDocuments,
+  projectImages,
+  projectLocationAdvantages,
+  projectPlotSizes,
+  projects as projectsTable,
+} from '@/db/schema';
+import type { UpcomingProjectCardData } from '@/components/home/UpcomingProjectsSection';
 import { PROJECTS } from '@/lib/projects-data';
+import {
+  formatLoanEligibility,
+  formatPlotSizesSummary,
+  formatPricePerSqft,
+  normalizeProjectStatus,
+  parsePlotAreaRows,
+} from '@/lib/project-utils';
 import type { Project } from '@/types';
-import { and, asc, eq, or } from 'drizzle-orm';
-
-export interface ComingSoonBannerProject {
-  name: string;
-  status: string;
-  coverImageUrl: string | null;
-}
+import { and, asc, eq, ne, or } from 'drizzle-orm';
 
 export interface PublicListingProject {
   slug: string;
@@ -18,6 +28,7 @@ export interface PublicListingProject {
   location: string;
   status: string;
   type: string;
+  projectType: string;
   pricePerSqft: string | number | null;
   description: string;
   plotSizes: (string | number)[];
@@ -25,12 +36,20 @@ export interface PublicListingProject {
   rera?: string | null;
 }
 
-export interface PublicProjectDetail
-  extends Omit<Project, 'pricePerSqft' | 'plotSizes' | 'type' | 'status'> {
-  pricePerSqft: string | number | null;
-  plotSizes: (string | number)[];
-  type: string;
-  status: string;
+export interface FeaturedPropertyCard {
+  id: string;
+  image: string | null;
+  title: string;
+  location: string;
+  pricePerSqft: string;
+  priceFrom: string;
+  sizes: string;
+  rera: string;
+  rlApproved: boolean;
+  tags: string[];
+}
+
+export interface PublicProjectDetail extends Project {
   shortDescription?: string;
 }
 
@@ -66,47 +85,69 @@ export async function getPublicHeroSlides() {
   );
 }
 
-export async function getComingSoonProject(): Promise<ComingSoonBannerProject | null> {
-  return runDbQuery<ComingSoonBannerProject | null>(
-    async () => {
-      const project = await db.query.projects.findFirst({
+export async function getUpcomingProjects(): Promise<UpcomingProjectCardData[]> {
+  return runDbQuery<UpcomingProjectCardData[]>(
+    async () =>
+      db.query.projects.findMany({
         where: and(
           eq(projectsTable.published, true),
           or(eq(projectsTable.status, 'coming_soon'), eq(projectsTable.status, 'pre_launch'))
         ),
         orderBy: [asc(projectsTable.displayOrder)],
-      });
-      if (!project) return null;
-      return {
-        name: project.name,
-        status: project.status,
-        coverImageUrl: project.coverImageUrl,
-      };
-    },
-    () => {
-      const upcoming = PROJECTS.find((p) => p.status === 'coming-soon');
-      if (!upcoming) return null;
-      return {
-        name: upcoming.name,
+        with: {
+          plotSizes: {
+            orderBy: [asc(projectPlotSizes.sortOrder)],
+          },
+          amenities: {
+            orderBy: [asc(projectAmenities.sortOrder)],
+          },
+        },
+      }),
+    () =>
+      PROJECTS.filter((p) => p.status === 'coming-soon').map((p) => ({
+        id: p.slug,
+        name: p.name,
+        slug: p.slug,
+        shortDescription: p.description,
+        location: p.location,
+        projectType: p.type,
         status: 'coming_soon',
-        coverImageUrl: upcoming.image,
-      };
-    },
-    'getComingSoonProject'
+        pricePerSqft: formatPricePerSqft(p.pricePerSqft),
+        startingPrice: p.startingPriceDisplay || null,
+        reraNumber: p.rera || null,
+        loanPercentage: typeof p.loanEligible === 'string' ? p.loanEligible : p.loanEligible ? '80%' : null,
+        nmrdaApproved: p.approvals.some((a) => a.toUpperCase().includes('NMRDA')),
+        rlApproved: p.approvals.some((a) => a.toUpperCase().includes('RL')),
+        coverImageUrl: p.image || null,
+        plotSizes: p.plotSizes.map((size) => ({ sizeSqFt: String(size) })),
+        amenities: p.features.map((name) => ({ name })),
+      })),
+    'getUpcomingProjects'
   );
 }
 
-export async function getFeaturedPropertyCards() {
-  return runDbQuery(
+export async function getFeaturedPropertyCards(): Promise<FeaturedPropertyCard[]> {
+  return runDbQuery<FeaturedPropertyCard[]>(
     async () => {
       const dbProjects = await db.query.projects.findMany({
-        where: and(eq(projectsTable.published, true), eq(projectsTable.isFeatured, true)),
+        where: and(
+          eq(projectsTable.published, true),
+          eq(projectsTable.isFeatured, true),
+          eq(projectsTable.status, 'available')
+        ),
         orderBy: [asc(projectsTable.displayOrder)],
-        with: { plotSizes: true },
+        with: {
+          plotSizes: {
+            orderBy: [asc(projectPlotSizes.sortOrder)],
+          },
+        },
       });
 
       return dbProjects.map((p) => {
-        const sizes = p.plotSizes?.map((s) => s.sizeSqFt).join(' / ') + ' sq.ft';
+        const sizes = formatPlotSizesSummary(
+          p.plotSizes?.map((s) => s.sizeSqFt) || [],
+          { withUnit: true, includeCount: true }
+        );
         const tags: string[] = [];
         if (p.projectType === 'residential_commercial') tags.push('Commercial + Residential');
         else if (p.projectType === 'commercial') tags.push('Commercial');
@@ -116,27 +157,29 @@ export async function getFeaturedPropertyCards() {
 
         return {
           id: p.slug,
-          image: p.coverImageUrl || '/placeholder.jpg',
+          image: p.coverImageUrl || null,
           title: p.name,
           location: p.location,
-          pricePerSqft: p.pricePerSqft,
+          pricePerSqft: formatPricePerSqft(p.pricePerSqft),
           priceFrom: p.startingPrice || '',
-          sizes: sizes || '',
+          sizes,
           rera: p.reraNumber || '',
+          rlApproved: Boolean(p.rlApproved),
           tags,
         };
       });
     },
     () =>
-      PROJECTS.filter((p) => p.featured).map((p) => ({
+      PROJECTS.filter((p) => p.featured && p.status === 'available').map((p) => ({
         id: p.slug,
-        image: p.image,
+        image: p.image || null,
         title: p.name,
         location: p.location,
-        pricePerSqft: p.pricePerSqft ? `₹${p.pricePerSqft.toLocaleString('en-IN')}` : 'Sold Out',
+        pricePerSqft: formatPricePerSqft(p.pricePerSqft),
         priceFrom: p.startingPriceDisplay || '',
-        sizes: p.plotSizes.length ? `${p.plotSizes.join(' / ')} sq.ft` : '',
+        sizes: formatPlotSizesSummary(p.plotSizes, { withUnit: true, includeCount: true }),
         rera: p.rera || '',
+        rlApproved: p.approvals.some((a) => a.toUpperCase().includes('RL')),
         tags: [
           ...(p.type === 'mixed'
             ? ['Commercial + Residential']
@@ -150,43 +193,34 @@ export async function getFeaturedPropertyCards() {
   );
 }
 
-function parseNumericPrice(raw: string | number | null | undefined): number | null {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-  if (!raw) return null;
-  const cleaned = raw.replace(/[^\d.]/g, '');
-  if (!cleaned) return null;
-  const num = Number(cleaned);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
-
 export async function getPublishedProjectsForListing(): Promise<PublicListingProject[]> {
   return runDbQuery<PublicListingProject[]>(
     async () => {
       const dbProjects = await db.query.projects.findMany({
-        where: eq(projectsTable.published, true),
+        where: and(eq(projectsTable.published, true), ne(projectsTable.status, 'inactive')),
         orderBy: [asc(projectsTable.displayOrder)],
-        with: { plotSizes: true },
+        with: {
+          plotSizes: {
+            orderBy: [asc(projectPlotSizes.sortOrder)],
+          },
+        },
       });
 
       return dbProjects.map((p) => {
         const approvals: string[] = [];
-        if (p.nmrdaApproved) approvals.push('NMRDA');
-        if (p.rlApproved) approvals.push('RL');
+        if (p.nmrdaApproved) approvals.push('NMRDA Approved');
+        if (p.rlApproved) approvals.push('RL Approved');
 
         return {
           slug: p.slug,
           name: p.name,
-          image: p.coverImageUrl || '/placeholder.jpg',
+          image: p.coverImageUrl || '',
           area: p.corridor || p.location,
           location: p.location,
-          status:
-            p.status === 'coming_soon' || p.status === 'pre_launch'
-              ? 'coming-soon'
-              : p.status === 'sold_out'
-              ? 'sold'
-              : 'available',
+          status: normalizeProjectStatus(p.status),
           type: p.projectType === 'residential' ? 'residential' : 'mixed',
-          pricePerSqft: parseNumericPrice(p.pricePerSqft),
+          projectType: p.projectType,
+          pricePerSqft: p.pricePerSqft,
           description: p.shortDescription || p.description,
           plotSizes: p.plotSizes?.map((s) => s.sizeSqFt) || [],
           approvals,
@@ -203,6 +237,7 @@ export async function getPublishedProjectsForListing(): Promise<PublicListingPro
         location: p.location,
         status: p.status,
         type: p.type === 'residential' ? 'residential' : 'mixed',
+        projectType: p.type,
         pricePerSqft: p.pricePerSqft,
         description: p.description,
         plotSizes: p.plotSizes,
@@ -217,54 +252,80 @@ export async function getPublishedProjectBySlug(slug: string): Promise<PublicPro
   return runDbQuery<PublicProjectDetail | null>(
     async () => {
       const project = await db.query.projects.findFirst({
-        where: and(eq(projectsTable.slug, slug), eq(projectsTable.published, true)),
+        where: and(
+          eq(projectsTable.slug, slug),
+          eq(projectsTable.published, true),
+          ne(projectsTable.status, 'inactive')
+        ),
         with: {
-          plotSizes: true,
-          images: true,
-          amenities: true,
-          locationAdvantages: true,
-          documents: true,
+          plotSizes: { orderBy: [asc(projectPlotSizes.sortOrder)] },
+          images: { orderBy: [asc(projectImages.sortOrder)] },
+          amenities: { orderBy: [asc(projectAmenities.sortOrder)] },
+          locationAdvantages: { orderBy: [asc(projectLocationAdvantages.sortOrder)] },
+          documents: { orderBy: [asc(projectDocuments.sortOrder)] },
         },
       });
 
       if (!project) return null;
 
       const approvals: string[] = [];
-      if (project.nmrdaApproved) approvals.push('NMRDA');
-      if (project.rlApproved) approvals.push('RL');
+      if (project.nmrdaApproved) approvals.push('NMRDA Approved');
+      if (project.rlApproved) approvals.push('RL Approved');
       if (project.titleClear) approvals.push('Title Clear');
+
+      const leadDescription = project.shortDescription || project.description;
+      const extendedDescription =
+        project.shortDescription && project.description && project.description !== project.shortDescription
+          ? project.description
+          : undefined;
+
+      const layoutImageUrl =
+        project.layoutImageUrl ||
+        project.images?.find((i) => i.imageType === 'masterplan')?.imageUrl ||
+        null;
+
+      const locationImageUrl =
+        project.images?.find((i) => i.imageType === 'location')?.imageUrl || null;
+
+      const plotAreaRows = parsePlotAreaRows(project.plotSizes);
 
       return {
         slug: project.slug,
         name: project.name,
         location: project.location,
-        area: project.location,
-        pricePerSqft: parseNumericPrice(project.pricePerSqft),
+        area: project.corridor || project.location,
+        pricePerSqft: project.pricePerSqft,
         startingPriceDisplay: project.startingPrice || undefined,
         rera: project.reraNumber || undefined,
-        description: project.description,
+        description: leadDescription,
         shortDescription: project.shortDescription,
-        image: project.coverImageUrl || '/placeholder.jpg',
+        longDescription: extendedDescription,
+        image: project.coverImageUrl || '',
+        layoutImageUrl,
+        locationImageUrl,
         approvals,
         plotSizes: project.plotSizes?.map((s) => s.sizeSqFt) || [],
-        loanEligible: project.loanPercentage
-          ? (() => {
-              const num = project.loanPercentage
-                .replace(/(%?\s*loan\s*available)+/gi, '')
-                .replace(/%/g, '')
-                .trim();
-              return num ? `${num}% Loan Available` : 'Bank Loan Available';
-            })()
-          : false,
-        type: project.projectType,
-        status: project.status,
-        longDescription: project.description,
-        gallery: (project.images || []).map((i) => i.imageUrl).filter(Boolean),
+        plotAreaRows,
+        loanEligible: formatLoanEligibility(project.loanPercentage),
+        type: project.projectType as Project['type'],
+        status: normalizeProjectStatus(project.status),
+        gallery: (project.images || [])
+          .filter((i) => i.imageType !== 'masterplan' && i.imageType !== 'location')
+          .map((i) => i.imageUrl)
+          .filter(Boolean),
+        documents: (project.documents || []).map((doc) => ({
+          id: doc.id,
+          title: doc.title,
+          documentType: doc.documentType,
+          fileUrl: doc.fileUrl,
+          verified: doc.verified,
+        })),
         features: project.amenities?.map((a) => a.name) || [],
         additionalDetails:
           project.locationAdvantages?.map((adv) => ({
             label: adv.landmark,
             value: adv.distance,
+            category: adv.travelTime || undefined,
           })) || [],
       };
     },
@@ -275,13 +336,11 @@ export async function getPublishedProjectBySlug(slug: string): Promise<PublicPro
 
 export async function getPublishedProjectSlugs() {
   return runDbQuery(
-    async () => {
-      const rows = await db.query.projects.findMany({
-        where: eq(projectsTable.published, true),
+    async () =>
+      db.query.projects.findMany({
+        where: and(eq(projectsTable.published, true), ne(projectsTable.status, 'inactive')),
         columns: { slug: true, updatedAt: true },
-      });
-      return rows;
-    },
+      }),
     () =>
       PROJECTS.map((p) => ({
         slug: p.slug,
@@ -303,6 +362,7 @@ export async function getProjectsSummaryList() {
           status: projectsTable.status,
         })
         .from(projectsTable)
+        .where(and(eq(projectsTable.published, true), ne(projectsTable.status, 'inactive')))
         .orderBy(asc(projectsTable.displayOrder)),
     () =>
       PROJECTS.map((p) => ({
