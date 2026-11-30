@@ -17,16 +17,21 @@ export default function AdminLogin() {
         e.preventDefault();
         setError('');
         setLoading(true);
-        const { data, error } = await authClient.signIn.email({
-            email,
-            password
-        });
-        if (error) {
-            setError(error.message || 'Login failed');
+        try {
+            const { error } = await authClient.signIn.email({
+                email,
+                password
+            });
+            if (error) {
+                setError(error.message || 'Login failed');
+                setLoading(false);
+            } else {
+                router.push('/admin');
+                router.refresh();
+            }
+        } catch (err: any) {
+            setError(err?.message || 'Unable to sign in. Check database configuration.');
             setLoading(false);
-        } else {
-            router.push('/admin');
-            router.refresh();
         }
     };
 

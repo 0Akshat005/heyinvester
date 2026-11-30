@@ -22,7 +22,7 @@ export default function ContactClient() {
   const [projectsList, setProjectsList] = useState<any[]>([]);
 
   React.useEffect(() => {
-    getProjectsList().then(setProjectsList).catch(console.error);
+    getProjectsList().then(setProjectsList).catch(() => {});
   }, []);
   const [formData, setFormData] = useState({
     fullName: '',

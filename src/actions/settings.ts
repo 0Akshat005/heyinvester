@@ -1,6 +1,6 @@
 'use server';
 
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { siteSettings } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -22,6 +22,9 @@ const settingsSchema = z.object({
 });
 
 async function requireAdmin() {
+    if (!isDatabaseConfigured()) {
+        throw new Error("Database is not configured. Add DATABASE_URL to .env.");
+    }
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user) {
         throw new Error("Unauthorized");
@@ -62,6 +65,10 @@ const defaultSettings = {
 };
 
 export async function getSiteSettings() {
+    if (!isDatabaseConfigured()) {
+        return defaultSettings;
+    }
+
     try {
         const [existing] = await db.select().from(siteSettings).where(eq(siteSettings.id, "global"));
         if (existing) {
@@ -79,7 +86,7 @@ export async function getSiteSettings() {
             };
         }
     } catch (err) {
-        console.error("Failed to fetch settings:", err);
+        console.warn("[db fallback] getSiteSettings:", err instanceof Error ? err.message : err);
     }
     return defaultSettings;
 }

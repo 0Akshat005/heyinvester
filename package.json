@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:render": "npm run db:migrate && npm run db:seed && npx tsx src/db/seed-slides.ts && npx tsx src/db/seed-admin.ts && next start",
     "lint": "next lint",
     "db:migrate": "npx tsx src/db/migrate.ts",
     "db:seed": "npx tsx src/db/seed.ts",
@@ -25,6 +26,7 @@
     "lucide-react": "^1.50.0",
     "next": "^16.4.0",
     "next-cloudinary": "^6.19.3",
+    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.89.0",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.9",
     "@types/node": "^20.17.19",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "dotenv": "^18.0.6",

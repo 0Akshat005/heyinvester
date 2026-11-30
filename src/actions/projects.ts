@@ -1,6 +1,6 @@
 'use server';
 
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { projects, projectPlotSizes, projectAmenities, projectLocationAdvantages, projectImages, projectDocuments } from "@/db/schema";
 import { projectSchema } from "@/schemas/project";
 import { eq, asc, and, ne } from "drizzle-orm";
@@ -8,8 +8,12 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/cloudinary";
+import { getProjectsSummaryList } from "@/lib/public-data";
 
 async function requireAdmin() {
+    if (!isDatabaseConfigured()) {
+        throw new Error("Database is not configured. Add DATABASE_URL to .env.");
+    }
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user) {
         throw new Error("Unauthorized");
@@ -369,11 +373,5 @@ export async function updateProject(id: string, data: any) {
 // ... other actions for updates, images CRUD, etc.
 
 export async function getProjectsList() {
-    return await db.select({
-        id: projects.id,
-        slug: projects.slug,
-        name: projects.name,
-        location: projects.location,
-        status: projects.status
-    }).from(projects).orderBy(asc(projects.displayOrder));
+    return getProjectsSummaryList();
 }

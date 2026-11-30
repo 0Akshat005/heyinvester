@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { isDatabaseConfigured } from "@/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
@@ -8,8 +9,15 @@ export default async function AdminLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
+    let session = null;
+    if (isDatabaseConfigured()) {
+        try {
+            session = await auth.api.getSession({ headers: await headers() });
+        } catch {
+            session = null;
+        }
+    }
+
     if (!session?.user) {
         redirect("/admin/login");
     }

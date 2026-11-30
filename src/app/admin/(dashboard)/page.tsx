@@ -1,8 +1,9 @@
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { projects, heroSlides, siteSettings } from "@/db/schema";
 import { count, eq, desc, inArray } from "drizzle-orm";
 import Link from "next/link";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { getSiteSettings } from "@/actions/settings";
 import { 
@@ -26,6 +27,10 @@ import {
 import { DeleteProjectButton } from "./projects/DeleteProjectButton";
 
 export default async function AdminDashboard() {
+    if (!isDatabaseConfigured()) {
+        redirect("/admin/login");
+    }
+
     // Fetch stats
     const [totalProjectsResult] = await db.select({ count: count() }).from(projects);
     const [publishedProjectsResult] = await db.select({ count: count() }).from(projects).where(eq(projects.published, true));

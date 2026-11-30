@@ -3,9 +3,15 @@ dotenv.config({ path: '.env' });
 
 const run = async () => {
     try {
-        console.log("Starting hero slides seed...");
+        console.log("Checking hero slides seed...");
         const { db } = await import('@/db');
         const { heroSlides } = await import('@/db/schema');
+
+        const existing = await db.select({ id: heroSlides.id }).from(heroSlides).limit(1);
+        if (existing.length > 0) {
+            console.log("Hero slides already exist; skipping seed.");
+            process.exit(0);
+        }
 
         const defaultImages = [
             '/hero_slider/slider1-v2.jpg',
@@ -15,10 +21,6 @@ const run = async () => {
             '/hero_slider/slider5.jpg'
         ];
 
-        // Clear existing slides just in case
-        await db.delete(heroSlides);
-
-        // Insert new slides
         const slidesToInsert = defaultImages.map((src, index) => ({
             desktopImageUrl: src,
             desktopImagePublicId: 'local',
@@ -37,6 +39,7 @@ const run = async () => {
         console.log("✅ Successfully seeded 5 hero slides.");
     } catch (e) {
         console.error("Error during execution:", e);
+        process.exit(1);
     }
     process.exit(0);
 };

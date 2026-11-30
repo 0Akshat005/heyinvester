@@ -3,44 +3,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, MapPin, ShieldCheck, CheckCircle2 } from '@/components/ui/icons';
 import FadeIn from '@/components/ui/FadeIn';
-import { db } from "@/db";
-import { projects as projectsTable } from "@/db/schema";
-import { eq, asc, and } from "drizzle-orm";
 import { getSiteSettings } from "@/actions/settings";
 import { createWhatsAppUrl } from "@/lib/whatsapp";
+import { getFeaturedPropertyCards } from "@/lib/public-data";
 
 export default async function AvailableProperties() {
-  const dbProjects = await db.query.projects.findMany({
-    where: and(eq(projectsTable.published, true), eq(projectsTable.isFeatured, true)),
-    orderBy: [asc(projectsTable.displayOrder)],
-    with: {
-        plotSizes: true,
-    }
-  });
-
-  const settings = await getSiteSettings();
-
-  const PROPERTIES = dbProjects.map(p => {
-      const sizes = p.plotSizes?.map((s: any) => s.sizeSqFt).join(' / ') + ' sq.ft';
-      const tags = [];
-      if (p.projectType === 'residential_commercial') tags.push('Commercial + Residential');
-      else if (p.projectType === 'commercial') tags.push('Commercial');
-      
-      if (p.nmrdaApproved) tags.push('NMRDA Approved');
-      if (p.rlApproved) tags.push('RL Approved');
-
-      return {
-          id: p.slug,
-          image: p.coverImageUrl || '/placeholder.jpg',
-          title: p.name,
-          location: p.location,
-          pricePerSqft: p.pricePerSqft,
-          priceFrom: p.startingPrice || '',
-          sizes: sizes || '',
-          rera: p.reraNumber || '',
-          tags: tags
-      };
-  });
+  const [PROPERTIES, settings] = await Promise.all([
+    getFeaturedPropertyCards(),
+    getSiteSettings(),
+  ]);
 
   return (
     <section className="w-full bg-[#FAF9F6] pt-8 lg:pt-10 pb-4 overflow-hidden">

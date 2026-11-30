@@ -1,8 +1,8 @@
 import { MetadataRoute } from 'next';
-import { db } from '@/db';
-import { projects as projectsTable } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { getPublishedProjectSlugs } from '@/lib/public-data';
 import { INSIGHT_ARTICLES } from '@/lib/insights-data';
+
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.heyinvestor.in';
@@ -42,9 +42,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // Dynamic projects routes
-  const publishedProjects = await db.query.projects.findMany({
-    where: eq(projectsTable.published, true)
-  });
+  const publishedProjects = await getPublishedProjectSlugs();
   
   const projectRoutes: MetadataRoute.Sitemap = publishedProjects.map((p) => ({
     url: `${baseUrl}/projects/${p.slug}`,

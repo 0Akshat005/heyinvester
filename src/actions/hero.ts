@@ -1,6 +1,6 @@
 'use server';
 
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { heroSlides, siteSettings } from "@/db/schema";
 import { heroSlideSchema } from "@/schemas/hero";
 import { eq, asc } from "drizzle-orm";
@@ -8,8 +8,12 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { uploadToCloudinary, deleteFromCloudinary } from "@/lib/cloudinary";
+import { runDbQuery } from "@/lib/public-data";
 
 async function requireAdmin() {
+    if (!isDatabaseConfigured()) {
+        throw new Error("Database is not configured. Add DATABASE_URL to .env.");
+    }
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user) {
         throw new Error("Unauthorized");
@@ -124,7 +128,11 @@ export async function updateHeroSlide(id: string, data: any) {
 }
 
 export async function getHeroSlides() {
-    return await db.select().from(heroSlides).orderBy(asc(heroSlides.sortOrder));
+    return runDbQuery(
+        () => db.select().from(heroSlides).orderBy(asc(heroSlides.sortOrder)),
+        () => [],
+        "getHeroSlides"
+    );
 }
 
 
@@ -156,15 +164,16 @@ export async function toggleHeroSlideStatus(id: string, active: boolean) {
 }
 
 export async function getHeroSliderInterval(): Promise<number> {
-    try {
-        const [existing] = await db.select({ heroSliderInterval: siteSettings.heroSliderInterval })
-            .from(siteSettings)
-            .where(eq(siteSettings.id, "global"));
-        return existing?.heroSliderInterval ?? 2500;
-    } catch (err) {
-        console.error("Failed to get slider interval", err);
-        return 2500;
-    }
+    return runDbQuery(
+        async () => {
+            const [existing] = await db.select({ heroSliderInterval: siteSettings.heroSliderInterval })
+                .from(siteSettings)
+                .where(eq(siteSettings.id, "global"));
+            return existing?.heroSliderInterval ?? 2500;
+        },
+        () => 2500,
+        "getHeroSliderInterval"
+    );
 }
 
 export async function updateHeroSliderInterval(intervalMs: number) {

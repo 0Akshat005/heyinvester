@@ -33,8 +33,9 @@ export default function SiteVisitModal({
   const settings = useSiteSettings();
 
   useEffect(() => {
-    getProjectsList().then(setProjectsList).catch(console.error);
-  }, []);
+    if (!isOpen || projectsList.length > 0) return;
+    getProjectsList().then(setProjectsList).catch(() => {});
+  }, [isOpen, projectsList.length]);
 
   useEffect(() => {
     if (defaultProjectSlug) {

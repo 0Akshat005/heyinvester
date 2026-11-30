@@ -1,10 +1,14 @@
 import ProjectForm from "@/components/admin/ProjectForm";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { projects, projectPlotSizes, projectAmenities, projectLocationAdvantages, projectImages, projectDocuments } from "@/db/schema";
 import { eq, asc } from "drizzle-orm";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
+    if (!isDatabaseConfigured()) {
+        redirect("/admin/login");
+    }
+
     const { id } = await params;
     const [project] = await db.select().from(projects).where(eq(projects.id, id));
     
