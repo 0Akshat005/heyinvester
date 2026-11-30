@@ -119,6 +119,7 @@ export async function getUpcomingProjects(): Promise<UpcomingProjectCardData[]> 
         nmrdaApproved: p.approvals.some((a) => a.toUpperCase().includes('NMRDA')),
         rlApproved: p.approvals.some((a) => a.toUpperCase().includes('RL')),
         coverImageUrl: p.image || null,
+        layoutImageUrl: p.layoutImageUrl || null,
         plotSizes: p.plotSizes.map((size) => ({ sizeSqFt: String(size) })),
         amenities: p.features.map((name) => ({ name })),
       })),
