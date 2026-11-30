@@ -3,44 +3,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, MapPin, ShieldCheck, CheckCircle2 } from '@/components/ui/icons';
 import FadeIn from '@/components/ui/FadeIn';
-import { db } from "@/db";
-import { projects as projectsTable } from "@/db/schema";
-import { eq, asc, and } from "drizzle-orm";
 import { getSiteSettings } from "@/actions/settings";
 import { createWhatsAppUrl } from "@/lib/whatsapp";
+import { getFeaturedPropertyCards } from "@/lib/public-data";
 
 export default async function AvailableProperties() {
-  const dbProjects = await db.query.projects.findMany({
-    where: and(eq(projectsTable.published, true), eq(projectsTable.isFeatured, true)),
-    orderBy: [asc(projectsTable.displayOrder)],
-    with: {
-        plotSizes: true,
-    }
-  });
-
-  const settings = await getSiteSettings();
-
-  const PROPERTIES = dbProjects.map(p => {
-      const sizes = p.plotSizes?.map((s: any) => s.sizeSqFt).join(' / ') + ' sq.ft';
-      const tags = [];
-      if (p.projectType === 'residential_commercial') tags.push('Commercial + Residential');
-      else if (p.projectType === 'commercial') tags.push('Commercial');
-      
-      if (p.nmrdaApproved) tags.push('NMRDA Approved');
-      if (p.rlApproved) tags.push('RL Approved');
-
-      return {
-          id: p.slug,
-          image: p.coverImageUrl || '/placeholder.jpg',
-          title: p.name,
-          location: p.location,
-          pricePerSqft: p.pricePerSqft,
-          priceFrom: p.startingPrice || '',
-          sizes: sizes || '',
-          rera: p.reraNumber || '',
-          tags: tags
-      };
-  });
+  const [PROPERTIES, settings] = await Promise.all([
+    getFeaturedPropertyCards(),
+    getSiteSettings(),
+  ]);
 
   return (
     <section className="w-full bg-[#FAF9F6] pt-8 lg:pt-10 pb-4 overflow-hidden">
@@ -74,14 +45,22 @@ export default async function AvailableProperties() {
                 {/* Image Container */}
                 <div className="relative w-full h-[180px] sm:h-[240px] lg:h-[320px] overflow-hidden bg-[#FAF9F6] border-b border-[#E7E3DA] p-2 sm:p-4 flex items-center justify-center">
                   <div className="relative w-full h-full">
-                    <Image
-                      src={property.image}
-                      alt={property.title}
-                      fill
-                      quality={90}
-                      className="object-contain transition-transform duration-700 group-hover:scale-105"
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw"
-                    />
+                    {property.image ? (
+                      <Image
+                        src={property.image}
+                        alt={property.title}
+                        fill
+                        quality={90}
+                        className="object-contain transition-transform duration-700 group-hover:scale-105"
+                        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw"
+                      />
+                    ) : (
+                      <div className="w-full h-full rounded-[8px] bg-gradient-to-br from-[#111714] to-[#176B4D] flex items-center justify-center p-4 text-center">
+                        <span className="font-display text-sm sm:text-base text-[#FAF9F6]">
+                          {property.title}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Top-Right Floating RERA Badge (Black & White) */}
@@ -109,12 +88,12 @@ export default async function AvailableProperties() {
                           <ShieldCheck className="w-3 h-3 text-[#111714] shrink-0" strokeWidth={2.5} />
                           <span>RERA: <span className="font-mono text-[#111714] font-extrabold">{property.rera}</span></span>
                         </div>
-                      ) : (
+                      ) : property.rlApproved ? (
                         <div className="inline-flex items-center gap-1 bg-white text-[#111714] border border-[#111714]/40 px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold">
                           <CheckCircle2 className="w-2.5 h-2.5 text-[#111714]" />
                           <span>RL Sanctioned</span>
                         </div>
-                      )}
+                      ) : null}
                     </div>
 
                     <h3 className="font-display text-[14px] sm:text-[18px] lg:text-[22px] text-[#111714] leading-tight mb-1 sm:mb-2 group-hover:text-[#139D46] transition-colors">
@@ -128,23 +107,27 @@ export default async function AvailableProperties() {
                   </div>
 
                   {/* Pricing Split */}
-                  <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3 sm:mb-4 p-2 sm:p-3 bg-[#FAF9F6] rounded-[8px] border border-[#E7E3DA]/50">
-                    <div className="flex flex-col border-r border-[#E7E3DA]">
+                  <div className={`grid ${property.priceFrom ? 'grid-cols-2' : 'grid-cols-1'} gap-2 sm:gap-3 mb-3 sm:mb-4 p-2 sm:p-3 bg-[#FAF9F6] rounded-[8px] border border-[#E7E3DA]/50`}>
+                    <div className={`flex flex-col ${property.priceFrom ? 'border-r border-[#E7E3DA]' : ''}`}>
                       <span className="text-[8px] sm:text-[10px] text-[#56605A] font-semibold uppercase tracking-wider mb-0.5 sm:mb-1">Price / Sq.Ft</span>
-                      <span className="text-[11px] sm:text-[16px] text-[#111714] font-bold font-sans">{property.pricePerSqft}</span>
+                      <span className="text-[11px] sm:text-[15px] text-[#111714] font-bold font-sans">{property.pricePerSqft}</span>
                     </div>
-                    <div className="flex flex-col pl-1.5 sm:pl-2">
-                      <span className="text-[8px] sm:text-[10px] text-[#56605A] font-semibold uppercase tracking-wider mb-0.5 sm:mb-1">Plots From</span>
-                      <span className="text-[11px] sm:text-[16px] text-[#139D46] font-bold font-sans">{property.priceFrom}</span>
-                    </div>
+                    {property.priceFrom && (
+                      <div className="flex flex-col pl-1.5 sm:pl-2">
+                        <span className="text-[8px] sm:text-[10px] text-[#56605A] font-semibold uppercase tracking-wider mb-0.5 sm:mb-1">Plots From</span>
+                        <span className="text-[11px] sm:text-[16px] text-[#139D46] font-bold font-sans">{property.priceFrom}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Plot Sizes */}
-                  <div className="mb-3 sm:mb-5">
-                    <p className="text-[10px] sm:text-[12px] text-[#56605A] flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 leading-tight">
-                      <span className="font-semibold text-[#111714]">Sizes:</span> {property.sizes}
-                    </p>
-                  </div>
+                  {property.sizes && (
+                    <div className="mb-3 sm:mb-5">
+                      <p className="text-[10px] sm:text-[12px] text-[#56605A] flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 leading-tight">
+                        <span className="font-semibold text-[#111714]">Sizes:</span> {property.sizes}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Trust Chips */}
                   <div className="flex flex-wrap gap-1 sm:gap-1.5 mb-4 sm:mb-6 mt-auto">

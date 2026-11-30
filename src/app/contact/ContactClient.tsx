@@ -22,7 +22,7 @@ export default function ContactClient() {
   const [projectsList, setProjectsList] = useState<any[]>([]);
 
   React.useEffect(() => {
-    getProjectsList().then(setProjectsList).catch(console.error);
+    getProjectsList().then(setProjectsList).catch(() => {});
   }, []);
   const [formData, setFormData] = useState({
     fullName: '',
@@ -219,7 +219,7 @@ export default function ContactClient() {
                       <option value="">General Nagpur Consultation / Any Available Corridor</option>
                       {projectsList.map((p) => (
                         <option key={p.slug} value={p.slug}>
-                          {p.name} ({p.location}) — {p.status === 'sold_out' ? 'Sold Out' : p.status === 'coming_soon' ? 'Upcoming' : 'Available'}
+                          {p.name} ({p.location}) — {p.status === 'sold_out' ? 'Sold Out' : p.status === 'coming_soon' ? 'Upcoming' : p.status === 'pre_launch' ? 'Pre-Launch' : 'Available'}
                         </option>
                       ))}
                     </select>

@@ -33,8 +33,9 @@ export default function SiteVisitModal({
   const settings = useSiteSettings();
 
   useEffect(() => {
-    getProjectsList().then(setProjectsList).catch(console.error);
-  }, []);
+    if (!isOpen || projectsList.length > 0) return;
+    getProjectsList().then(setProjectsList).catch(() => {});
+  }, [isOpen, projectsList.length]);
 
   useEffect(() => {
     if (defaultProjectSlug) {
@@ -263,7 +264,7 @@ export default function SiteVisitModal({
                     <option value="">General Nagpur Consultation / Any Available Corridor</option>
                     {projectsList.map((p) => (
                       <option key={p.slug} value={p.slug}>
-                        {p.name} ({p.location}) — {p.status === 'sold_out' ? 'Sold Out / Resale Inquiry' : p.status === 'coming_soon' ? 'Coming Soon' : 'Available'}
+                        {p.name} ({p.location}) — {p.status === 'sold_out' ? 'Sold Out / Resale Inquiry' : p.status === 'coming_soon' ? 'Coming Soon' : p.status === 'pre_launch' ? 'Pre-Launch' : 'Available'}
                       </option>
                     ))}
                   </select>

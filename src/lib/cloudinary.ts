@@ -39,7 +39,8 @@ export const uploadToCloudinary = async (
 
     if (matches && matches.length === 3) {
       const mime = matches[1].toLowerCase();
-      if (mime.includes('png')) ext = 'png';
+      if (mime.includes('pdf')) ext = 'pdf';
+      else if (mime.includes('png')) ext = 'png';
       else if (mime.includes('webp')) ext = 'webp';
       else if (mime.includes('svg')) ext = 'svg';
       else if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
@@ -67,15 +68,18 @@ export const uploadToCloudinary = async (
   }
 };
 
-export const deleteFromCloudinary = async (publicId: string) => {
-  if (!publicId) return;
+export const deleteFromCloudinary = async (
+  publicId: string,
+  resourceType: 'image' | 'raw' | 'video' = 'image'
+) => {
+  if (!publicId || publicId.startsWith('static_')) return;
 
   if (publicId.startsWith('local_')) {
     try {
       const clean = publicId.replace('local_', '');
       const parts = clean.split('___');
       if (parts.length >= 2) {
-        const folderPath = parts[0].replace(/___/g, path.sep);
+        const folderPath = parts.slice(0, -1).join(path.sep);
         const fileName = parts[parts.length - 1];
         const filePath = path.join(process.cwd(), 'public', 'uploads', folderPath, fileName);
         await fs.unlink(filePath).catch(() => {});
@@ -87,7 +91,10 @@ export const deleteFromCloudinary = async (publicId: string) => {
   }
 
   try {
-    await cloudinary.uploader.destroy(publicId);
+    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+    if (resourceType === 'image') {
+      await cloudinary.uploader.destroy(publicId, { resource_type: 'raw' }).catch(() => {});
+    }
   } catch (error) {
     console.error('Error deleting from Cloudinary:', error);
   }

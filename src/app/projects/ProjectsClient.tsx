@@ -5,6 +5,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, ShieldCheck, MapPin } from 'lucide-react';
+import {
+  formatPlotSizesSummary,
+  formatPricePerSqft,
+  formatProjectTypeLabel,
+  getStatusBadgeClasses,
+  getStatusLabel,
+} from '@/lib/project-utils';
 
 export default function ProjectsClient({ projects = [] }: { projects?: any[] }) {
   const searchParams = useSearchParams();
@@ -46,7 +53,7 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
       }
       return true;
     });
-  }, [selectedCorridor, selectedStatus, selectedType]);
+  }, [projects, selectedCorridor, selectedStatus, selectedType]);
 
   return (
     <div className="bg-[#FAF9F6] text-[#111714] min-h-screen overflow-x-hidden w-full relative">
@@ -111,7 +118,8 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
             >
               <option value="all">All Statuses</option>
               <option value="available">Available Now</option>
-              <option value="coming-soon">Upcoming Phase</option>
+              <option value="coming-soon">Coming Soon</option>
+              <option value="pre-launch">Pre-Launch</option>
               <option value="sold">Sold Out</option>
             </select>
 
@@ -154,32 +162,37 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
               {/* Large Landscape Image Frame */}
               <Link
                 href={`/projects/${project.slug}`}
-                className="relative h-[320px] sm:h-[360px] w-full overflow-hidden bg-[#FAF9F6] block border-b border-[#E7E3DA] p-4 flex items-center justify-center"
+                className="relative h-[260px] sm:h-[320px] w-full overflow-hidden bg-[#FAF9F6] block border-b border-[#E7E3DA] p-4 flex items-center justify-center"
               >
                 <div className="relative w-full h-full">
-                  <Image
-                    src={project.image}
-                    alt={project.name}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-contain transition-transform duration-700 ease-out group-hover:scale-105"
-                  />
+                  {project.image ? (
+                    <Image
+                      src={project.image}
+                      alt={project.name}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                      className="object-contain transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-[8px] bg-gradient-to-br from-[#111714] via-[#152B1F] to-[#176B4D] p-5 flex flex-col justify-end text-[#FAF9F6]">
+                      <span className="text-[10px] font-sans font-bold uppercase tracking-[0.16em] text-[#E5F0EB]/80 block mb-1">
+                        {formatProjectTypeLabel(project.projectType || project.type)}
+                      </span>
+                      <span className="font-display text-2xl font-medium leading-tight text-white">
+                        {project.name}
+                      </span>
+                      <span className="text-xs text-[#FAF9F6]/75 mt-1 flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-[#139D46] shrink-0" />
+                        <span>{project.location}</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
                 
                 {/* Status Badge */}
                 <div className="absolute top-4 left-4 z-10">
-                  <span className={`px-2.5 py-1 text-[9px] uppercase tracking-wider font-bold rounded-[4px] shadow-sm ${
-                    project.status === 'sold'
-                      ? 'bg-[#111714] text-white'
-                      : project.status === 'coming-soon'
-                      ? 'bg-white text-[#111714]'
-                      : 'bg-[#139D46] text-white'
-                  }`}>
-                    {project.status === 'sold'
-                      ? 'Sold Out'
-                      : project.status === 'coming-soon'
-                      ? 'Coming Soon'
-                      : 'Available'}
+                  <span className={`px-2.5 py-1 text-[9px] uppercase tracking-wider font-bold rounded-[4px] shadow-sm ${getStatusBadgeClasses(project.status)}`}>
+                    {getStatusLabel(project.status)}
                   </span>
                 </div>
 
@@ -193,20 +206,20 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
 
               {/* Card Body */}
               <div className="p-6 space-y-3.5 flex flex-col flex-grow">
-                {/* RERA Main Highlight Strip (Black & White) */}
+                {/* RERA / Approval Highlight Strip */}
                 {project.rera ? (
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-white text-[#111714] border border-[#111714] rounded-lg text-xs font-bold w-fit shadow-2xs">
                     <ShieldCheck className="w-4 h-4 text-[#111714] shrink-0" strokeWidth={2.5} />
                     <span>MahaRERA: <span className="font-mono font-extrabold tracking-wide text-[#111714]">{project.rera}</span></span>
                   </div>
-                ) : (
+                ) : project.approvals?.length > 0 ? (
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-[#111714]/40 rounded-lg text-[11px] font-semibold text-[#111714] w-fit">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#111714] shrink-0" />
-                    <span>NMRDA & RL Sanctioned</span>
+                    <span>{project.approvals.join(' & ')}</span>
                   </div>
-                )}
+                ) : null}
 
-                <div className="flex justify-between items-start gap-4">
+                <div className="flex justify-between items-start gap-3">
                   <h2 className="font-display text-[22px] lg:text-[24px] text-[#111714] leading-tight">
                     <Link
                       href={`/projects/${project.slug}`}
@@ -215,15 +228,16 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
                       {project.name}
                     </Link>
                   </h2>
-                  <span className="text-[12px] font-bold bg-[#FAF9F6] text-[#139D46] px-2 py-1 rounded-[4px] whitespace-nowrap border border-[#E7E3DA]">
-                    {project.pricePerSqft
-                      ? `₹${project.pricePerSqft.toLocaleString('en-IN')}`
-                      : 'Sold Out'}
+                  <span className="text-[12px] font-bold bg-[#FAF9F6] text-[#139D46] px-2.5 py-1 rounded-[4px] whitespace-nowrap border border-[#E7E3DA] shrink-0">
+                    {formatPricePerSqft(project.pricePerSqft, {
+                      withUnit: true,
+                      soldFallback: project.status === 'sold' ? 'Sold Out' : 'Price on Request',
+                    })}
                   </span>
                 </div>
 
                 <p className="text-[12px] font-sans uppercase tracking-wider text-[#56605A] flex items-center gap-1.5 font-semibold">
-                  <MapPin className="w-3.5 h-3.5 text-[#139D46]" strokeWidth={2.5} />
+                  <MapPin className="w-3.5 h-3.5 text-[#139D46] shrink-0" strokeWidth={2.5} />
                   <span className="line-clamp-1">{project.location}</span>
                 </p>
 
@@ -238,16 +252,16 @@ export default function ProjectsClient({ projects = [] }: { projects?: any[] }) 
                       Plot Sizes
                     </span>
                     <span className="text-[13px] font-medium text-[#111714] block">
-                      {project.plotSizes.join(' / ') || 'Custom Plots'}
+                      {formatPlotSizesSummary(project.plotSizes, { withUnit: true, includeCount: true }) || 'Layout Plots'}
                     </span>
                   </div>
 
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#56605A] block font-sans mb-1">
-                      MahaRERA Reg.
+                      {project.rera ? 'MahaRERA Reg.' : 'Classification'}
                     </span>
-                    <span className="text-[12px] sm:text-[13px] font-bold font-mono text-[#111714] block line-clamp-1">
-                      {project.rera || project.approvals.join(', ') || 'Registered'}
+                    <span className="text-[12px] sm:text-[13px] font-bold text-[#111714] block line-clamp-1">
+                      {project.rera || project.approvals.join(', ') || formatProjectTypeLabel(project.projectType || project.type)}
                     </span>
                   </div>
                 </div>

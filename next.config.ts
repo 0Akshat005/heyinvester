@@ -7,11 +7,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   experimental: {
+    agentUpgrade: 'security',
     serverActions: {
       bodySizeLimit: '50mb',
     },
   },
   images: {
+    unoptimized: true,
     formats: ['image/avif', 'image/webp'],
     qualities: [75, 90],
     remotePatterns: [
