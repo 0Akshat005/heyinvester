@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { DeleteProjectButton } from "./projects/DeleteProjectButton";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminDashboard() {
     if (!isDatabaseConfigured()) {
         redirect("/admin/login");

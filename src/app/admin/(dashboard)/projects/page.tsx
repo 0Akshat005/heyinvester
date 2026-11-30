@@ -4,6 +4,8 @@ import { desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import ProjectsManager from "@/components/admin/ProjectsManager";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProjectsAdminPage() {
     if (!isDatabaseConfigured()) {
         redirect("/admin/login");

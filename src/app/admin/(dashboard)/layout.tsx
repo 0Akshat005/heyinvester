@@ -4,15 +4,18 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminLayout({
     children,
 }: {
     children: React.ReactNode;
 }) {
+    const reqHeaders = await headers();
     let session = null;
     if (isDatabaseConfigured()) {
         try {
-            session = await auth.api.getSession({ headers: await headers() });
+            session = await auth.api.getSession({ headers: reqHeaders });
         } catch {
             session = null;
         }

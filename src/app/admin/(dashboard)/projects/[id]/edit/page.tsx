@@ -4,6 +4,8 @@ import { projects, projectPlotSizes, projectAmenities, projectLocationAdvantages
 import { eq, asc } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 
+export const dynamic = "force-dynamic";
+
 export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
     if (!isDatabaseConfigured()) {
         redirect("/admin/login");
