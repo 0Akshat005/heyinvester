@@ -21,10 +21,13 @@ export const projectSchema = z.object({
   displayOrder: z.number().default(0),
   coverImageBase64: z.string().nullable().optional(), // Used during form submission
   layoutImageBase64: z.string().nullable().optional(), // Used during form submission
+  locationImageBase64: z.string().nullable().optional(), // Used during form submission
   coverImageUrl: z.string().nullable().optional(),
   coverImagePublicId: z.string().nullable().optional(),
   layoutImageUrl: z.string().nullable().optional(),
   layoutImagePublicId: z.string().nullable().optional(),
+  locationImageUrl: z.string().nullable().optional(),
+  locationImagePublicId: z.string().nullable().optional(),
   latitude: z.string().nullable().optional(),
   longitude: z.string().nullable().optional(),
   
@@ -58,4 +61,15 @@ export const projectSchema = z.object({
   })).nullable().optional(),
   
   galleryImagesBase64: z.array(z.string()).nullable().optional(),
+
+  // Official Documents (e.g. RERA Certificate, Brochure PDF)
+  documents: z.array(z.object({
+      id: z.string().nullable().optional(),
+      title: z.string().min(1, "Document title is required"),
+      documentType: z.string().nullable().optional(),
+      fileUrl: z.string().nullable().optional(),
+      cloudinaryPublicId: z.string().nullable().optional(),
+      fileBase64: z.string().nullable().optional(),
+      verified: z.boolean().optional().default(false),
+  })).nullable().optional(),
 });

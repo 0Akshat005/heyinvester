@@ -15,7 +15,9 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
     const plotSizes = await db.select().from(projectPlotSizes).where(eq(projectPlotSizes.projectId, id)).orderBy(asc(projectPlotSizes.sortOrder));
     const amenities = await db.select().from(projectAmenities).where(eq(projectAmenities.projectId, id)).orderBy(asc(projectAmenities.sortOrder));
     const locationAdvantages = await db.select().from(projectLocationAdvantages).where(eq(projectLocationAdvantages.projectId, id)).orderBy(asc(projectLocationAdvantages.sortOrder));
-    const galleryImages = await db.select().from(projectImages).where(eq(projectImages.projectId, id)).orderBy(asc(projectImages.sortOrder));
+    const allProjectImages = await db.select().from(projectImages).where(eq(projectImages.projectId, id)).orderBy(asc(projectImages.sortOrder));
+    const galleryImages = allProjectImages.filter((img) => img.imageType === 'gallery');
+    const locationImage = allProjectImages.find((img) => img.imageType === 'location') || null;
     const documents = await db.select().from(projectDocuments).where(eq(projectDocuments.projectId, id)).orderBy(asc(projectDocuments.sortOrder));
 
     const initialData = {
@@ -24,6 +26,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
         amenities,
         locationAdvantages,
         galleryImages,
+        locationImage,
         documents
     };
 

@@ -1,14 +1,14 @@
 import HeroSection from '@/components/home/HeroSection';
 import VideoIntroSection from '@/components/home/VideoIntroSection';
 import AvailableProperties from '@/components/home/AvailableProperties';
-import SavitriParkBanner from '@/components/home/SavitriParkBanner';
+import UpcomingProjectsSection from '@/components/home/UpcomingProjectsSection';
 import ExploreCorridors from '@/components/home/ExploreCorridors';
 import WhyHeyInvestor from '@/components/home/WhyHeyInvestor';
 import AdvisoryTrustSection from '@/components/home/AdvisoryTrustSection';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import FinalCtaSection from '@/components/home/FinalCtaSection';
 import { db } from "@/db";
-import { heroSlides, projects as projectsTable } from "@/db/schema";
+import { heroSlides, projects as projectsTable, projectPlotSizes, projectAmenities } from "@/db/schema";
 import { eq, asc, or, and } from "drizzle-orm";
 import { getSiteSettings } from "@/actions/settings";
 
@@ -20,12 +20,20 @@ export default async function HomePage() {
 
   const settings = await getSiteSettings();
 
-  const comingSoonProject = await db.query.projects.findFirst({
+  const upcomingProjects = await db.query.projects.findMany({
     where: and(
       eq(projectsTable.published, true),
       or(eq(projectsTable.status, "coming_soon"), eq(projectsTable.status, "pre_launch"))
     ),
-    orderBy: [asc(projectsTable.displayOrder)]
+    orderBy: [asc(projectsTable.displayOrder)],
+    with: {
+      plotSizes: {
+        orderBy: [asc(projectPlotSizes.sortOrder)],
+      },
+      amenities: {
+        orderBy: [asc(projectAmenities.sortOrder)],
+      },
+    },
   });
 
   return (
@@ -39,8 +47,13 @@ export default async function HomePage() {
       {/* NEW: SECTION 1 — AVAILABLE PROPERTIES */}
       <AvailableProperties />
 
-      {/* NEW: SECTION 2 — COMING SOON PROJECT (DYNAMIC) */}
-      {comingSoonProject && <SavitriParkBanner project={comingSoonProject} />}
+      {/* SECTION 2 — UPCOMING PROJECTS (DYNAMIC MULTI-PROJECT) */}
+      {upcomingProjects.length > 0 && (
+        <UpcomingProjectsSection
+          projects={upcomingProjects}
+          whatsappNumber={settings.whatsapp}
+        />
+      )}
 
       {/* TESTIMONIALS SECTION (HORIZONTAL SCROLL GOOGLE REVIEWS) */}
       <TestimonialsSection />

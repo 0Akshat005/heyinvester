@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 import { db } from '@/db';
 import { projects as projectsTable } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and, ne } from 'drizzle-orm';
 import { INSIGHT_ARTICLES } from '@/lib/insights-data';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -43,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Dynamic projects routes
   const publishedProjects = await db.query.projects.findMany({
-    where: eq(projectsTable.published, true)
+    where: and(eq(projectsTable.published, true), ne(projectsTable.status, 'inactive'))
   });
   
   const projectRoutes: MetadataRoute.Sitemap = publishedProjects.map((p) => ({

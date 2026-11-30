@@ -317,13 +317,19 @@ export default async function AdminDashboard() {
                                         {/* Cover Image */}
                                         <td className="px-5 py-3.5 whitespace-nowrap">
                                             <div className="w-12 h-12 relative rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shadow-2xs">
-                                                <Image 
-                                                    src={p.coverImageUrl || '/placeholder.jpg'} 
-                                                    alt={p.name} 
-                                                    fill 
-                                                    className="object-cover" 
-                                                    sizes="48px" 
-                                                />
+                                                {p.coverImageUrl ? (
+                                                    <Image 
+                                                        src={p.coverImageUrl} 
+                                                        alt={p.name} 
+                                                        fill 
+                                                        className="object-cover" 
+                                                        sizes="48px" 
+                                                    />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center text-[9px] text-gray-400 font-medium">
+                                                        No Photo
+                                                    </div>
+                                                )}
                                             </div>
                                         </td>
 
@@ -347,9 +353,21 @@ export default async function AdminDashboard() {
                                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
                                                     : p.status === 'sold_out' 
                                                     ? 'bg-red-50 text-red-700 border border-red-200' 
+                                                    : p.status === 'pre_launch'
+                                                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                                                    : p.status === 'inactive'
+                                                    ? 'bg-gray-100 text-gray-600 border border-gray-200'
                                                     : 'bg-blue-50 text-blue-700 border border-blue-200'
                                             }`}>
-                                                {p.status === 'available' ? '🟢 Available' : p.status === 'sold_out' ? '🔴 Sold Out' : '⏳ Coming Soon'}
+                                                {p.status === 'available'
+                                                    ? '🟢 Available'
+                                                    : p.status === 'sold_out'
+                                                    ? '🔴 Sold Out'
+                                                    : p.status === 'pre_launch'
+                                                    ? '🚀 Pre-Launch'
+                                                    : p.status === 'inactive'
+                                                    ? '⚪ Inactive'
+                                                    : '⏳ Coming Soon'}
                                             </span>
                                         </td>
 

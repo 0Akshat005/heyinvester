@@ -2,38 +2,42 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 import ProjectsClient from './ProjectsClient';
 import { db } from '@/db';
-import { projects as projectsTable } from '@/db/schema';
-import { eq, asc } from 'drizzle-orm';
+import { projects as projectsTable, projectPlotSizes } from '@/db/schema';
+import { eq, asc, and, ne } from 'drizzle-orm';
+import { normalizeProjectStatus } from '@/lib/project-utils';
 
 export const metadata: Metadata = {
   title: 'Curated Plotted Developments | Hey Investor Nagpur',
   description:
-    'Explore verified residential and commercial plots for sale across Nagpur’s top infrastructure corridors: Wardha Road, Hingna, Amravati Road, and Koradi Road. NMRDA and RL sanctioned.',
+    'Explore verified residential and commercial plots for sale across Nagpur’s top infrastructure corridors: Wardha Road, Hingna, Amravati Road, Dhabha, and Koradi Road.',
 };
 
 export default async function ProjectsPage() {
   const dbProjects = await db.query.projects.findMany({
-      where: eq(projectsTable.published, true),
+      where: and(eq(projectsTable.published, true), ne(projectsTable.status, 'inactive')),
       orderBy: [asc(projectsTable.displayOrder)],
       with: {
-          plotSizes: true,
+          plotSizes: {
+              orderBy: [asc(projectPlotSizes.sortOrder)],
+          },
       }
   });
 
   const formattedProjects = dbProjects.map(p => {
       const approvals = [];
-      if (p.nmrdaApproved) approvals.push('NMRDA');
-      if (p.rlApproved) approvals.push('RL');
+      if (p.nmrdaApproved) approvals.push('NMRDA Approved');
+      if (p.rlApproved) approvals.push('RL Approved');
       
       return {
           slug: p.slug,
           name: p.name,
-          image: p.coverImageUrl || '/placeholder.jpg',
+          image: p.coverImageUrl || '',
           area: p.corridor || p.location,
           location: p.location,
-          status: p.status === 'coming_soon' ? 'coming-soon' : (p.status === 'sold_out' ? 'sold' : 'available'),
+          status: normalizeProjectStatus(p.status),
           type: p.projectType === 'residential' ? 'residential' : 'mixed',
-          pricePerSqft: p.pricePerSqft, // using the text directly or removing formatting, but let's just pass it
+          projectType: p.projectType,
+          pricePerSqft: p.pricePerSqft,
           description: p.shortDescription || p.description,
           plotSizes: p.plotSizes?.map(s => s.sizeSqFt) || [],
           approvals: approvals,
