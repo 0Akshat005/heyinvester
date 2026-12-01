@@ -126,7 +126,14 @@ export function formatPlotSizesSummary(
     }
   }
 
-  const joined = list.join(' / ');
+  const formatted = list.map((item) => {
+    const num = Number(item.replace(/,/g, ''));
+    return !Number.isNaN(num) && /^\d+(\.\d+)?$/.test(item.trim())
+      ? num.toLocaleString('en-IN')
+      : item;
+  });
+
+  const joined = formatted.join(' / ');
   if (!withUnit) return joined;
   return /sq\.?\s*ft/i.test(joined) ? joined : `${joined} sq.ft.`;
 }
@@ -167,15 +174,17 @@ export function formatProjectTypeLabel(projectType?: string | null): string {
 
 export function formatLoanEligibility(loanPercentage?: string | null): string | false {
   if (!loanPercentage) return false;
-  const trimmed = loanPercentage.trim();
-  if (!trimmed) return false;
+  const cleaned = loanPercentage
+    .trim()
+    .replace(/^yes\s*[—–\-:]\s*/i, '')
+    .trim();
+  if (!cleaned) return false;
 
   // If the stored value is purely numeric (e.g. "80" or "80%"), format as "80% Loan Available"
-  const numericOnly = trimmed.replace(/%/g, '').trim();
+  const numericOnly = cleaned.replace(/%/g, '').trim();
   if (/^\d+(\.\d+)?$/.test(numericOnly)) {
     return `${numericOnly}% Loan Available`;
   }
 
-  // Otherwise return the descriptive text verbatim (e.g. "Bank Finance Available")
-  return trimmed;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
